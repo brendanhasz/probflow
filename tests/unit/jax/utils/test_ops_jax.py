@@ -1,6 +1,7 @@
 import jax
 import jax.numpy as jnp
 import numpy as np
+import pytest
 from tensorflow_probability.substrates import jax as tfp_jax
 
 import probflow as pf
@@ -153,3 +154,65 @@ def test_matrix_helpers():
     close(jnp.triu(factor, k=1), jnp.zeros((2, 2)))
     assert jnp.all(jnp.diag(factor) > 0)
     close(covariance, factor @ factor.T)
+
+
+def test_correlation_cholesky_transform():
+    """Tests the correlation Cholesky transform."""
+    values = jnp.array([1.0, 2.0, 3.0], dtype=jnp.float64)
+    factor = ops.correlation_cholesky_transform(values, output_tril=True)
+    correlation = ops.correlation_cholesky_transform(values)
+
+    expected_factor = jnp.array(
+        [
+            [1.0, 0.0, 0.0],
+            [1.0 / np.sqrt(2.0), 1.0 / np.sqrt(2.0), 0.0],
+            [2.0 / np.sqrt(14.0), 3.0 / np.sqrt(14.0), 1.0 / np.sqrt(14.0)],
+        ],
+        dtype=jnp.float64,
+    )
+    assert factor.shape == (3, 3)
+    close(factor, expected_factor)
+    close(jnp.triu(factor, k=1), jnp.zeros((3, 3)))
+    close(correlation, factor @ factor.T)
+    close(jnp.diag(correlation), jnp.ones(3, dtype=jnp.float64))
+
+
+def test_correlation_cholesky_transform_batched():
+    """Tests batched correlation Cholesky transforms."""
+    values = jnp.array([[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])
+    factor = ops.correlation_cholesky_transform(values, output_tril=True)
+    correlation = ops.correlation_cholesky_transform(values)
+
+    assert factor.shape == (2, 3, 3)
+    assert correlation.shape == (2, 3, 3)
+    close(factor[0], jnp.eye(3))
+    close(correlation[0], jnp.eye(3))
+    close(correlation, jnp.swapaxes(correlation, -1, -2))
+    close(jnp.diagonal(correlation, axis1=-2, axis2=-1), jnp.ones((2, 3)))
+
+
+def test_correlation_cholesky_transform_zero_values():
+    """Zero unconstrained values produce identity matrices."""
+    factor = ops.correlation_cholesky_transform(jnp.zeros(3), output_tril=True)
+    correlation = ops.correlation_cholesky_transform(jnp.zeros(3))
+
+    close(factor, jnp.eye(3))
+    close(correlation, jnp.eye(3))
+
+
+@pytest.mark.parametrize("length", [2, 4, 5, 7])
+def test_correlation_cholesky_transform_invalid_length(length):
+    """Rejects vector lengths that cannot describe a correlation matrix."""
+    with pytest.raises(ValueError, match="not compatible"):
+        ops.correlation_cholesky_transform(jnp.zeros(length))
+
+
+def test_correlation_cholesky_transform_gradients():
+    """The JAX transform supports reverse-mode gradients."""
+    values = jnp.array([0.2, -0.4, 0.7], dtype=jnp.float64)
+    gradient = jax.grad(
+        lambda x: jnp.sum(ops.correlation_cholesky_transform(x))
+    )(values)
+
+    assert gradient.shape == values.shape
+    assert jnp.all(jnp.isfinite(gradient))

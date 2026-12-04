@@ -6,7 +6,7 @@ import probflow.utils.ops as O
 from probflow.distributions import Normal
 from probflow.parameters.parameter import Parameter
 from probflow.utils.base import BaseDistribution
-from probflow.utils.initializers import xavier, scale_xavier
+from probflow.utils.initializers import scale_xavier, xavier
 
 
 class CorrelationMatrixParameter(Parameter):
@@ -18,7 +18,7 @@ class CorrelationMatrixParameter(Parameter):
     First a vector :math:`\mathbf{r}` of :math:`k` unconstrained parameters
     are created, where :math:`k = \frac{d(d-1)}{2}`.  These parameters use a
     Normal variational posterior and by default all have a Normal prior:
-    
+
     .. math::
         \mathbf{r}_i \sim \text{Normal}(\mu=0, \sigma=1), \quad i = 1, \dots, k
 
@@ -72,7 +72,6 @@ class CorrelationMatrixParameter(Parameter):
 
     Examples
     --------
-
     See the multivariate section of the
     :doc:`Bayesian Correlation </examples/correlation>` example.
     """
@@ -84,10 +83,13 @@ class CorrelationMatrixParameter(Parameter):
         posterior: type[BaseDistribution] = Normal,
         prior: BaseDistribution | None = Normal(0, 1),
         transform: Callable | None = O.correlation_cholesky_transform,
-        initializer: dict[str, Callable] = {"loc": xavier, "scale": scale_xavier},
+        initializer: dict[str, Callable] = {
+            "loc": xavier,
+            "scale": scale_xavier,
+        },
         var_transform: dict[str, Callable | None] = {
             "loc": None,
-            "scale": O.softplus
+            "scale": O.softplus,
         },
         name: str = "CorrelationMatrixParameter",
     ):
@@ -99,6 +101,8 @@ class CorrelationMatrixParameter(Parameter):
             raise ValueError("d must be >1")
 
         # Create shape of underlying variable array
+        if isinstance(shape, int):
+            shape = [shape]
         shape = shape + [d * (d - 1) // 2]
 
         # Initialize the parameter

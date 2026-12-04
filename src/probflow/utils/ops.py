@@ -69,6 +69,8 @@ __all__ = [
 
 from collections.abc import Sequence
 
+import numpy as np
+
 from probflow.utils.base import BaseDistribution
 from probflow.utils.casting import make_input_tensor, to_tensor
 from probflow.utils.settings import ProbflowBackend, get_backend, get_datatype
@@ -138,7 +140,7 @@ def _wishart_kl_pytorch(
     P: BackendDistribution, Q: BackendDistribution
 ) -> BackendTensor:
     """Calculate KL(P || Q) between two Wishart distributions, for PyTorch.
-    
+
     http://en.wikipedia.org/wiki/Wishart_distribution#KL-divergence
     """
     import torch
@@ -168,7 +170,7 @@ def _wishart_kl_tensorflow(
     P: BackendDistribution, Q: BackendDistribution
 ) -> BackendTensor:
     """Calculate KL(P || Q) between two Wishart distributions, for TensorFlow.
-    
+
     http://en.wikipedia.org/wiki/Wishart_distribution#KL-divergence
     """
     import tensorflow as tf
@@ -202,7 +204,7 @@ def _wishart_kl_jax(
     P: BackendDistribution, Q: BackendDistribution
 ) -> BackendTensor:
     """Calculate KL(P || Q) between two Wishart distributions, for JAX.
-    
+
     https://en.wikipedia.org/wiki/Wishart_distribution#KL-divergence
     """
     import jax.numpy as jnp
@@ -789,7 +791,7 @@ def correlation_cholesky_transform(
 
     .. math::
         \mathbf{R} = \mathbf{L} \mathbf{L}^\top
-    
+
 
     Parameters
     ----------
@@ -798,10 +800,7 @@ def correlation_cholesky_transform(
     output_tril : bool, default False
         If True, return the lower triangular matrix instead of the full correlation matrix.
     """
-
     # Solve for d where input vector length is d*(d-1)/2 and d must be positive
-    import numpy as np
-
     d: int = int((1 + np.sqrt(1 + 8 * x.shape[-1])) / 2)
     if d * (d - 1) // 2 != x.shape[-1]:
         raise ValueError(
@@ -822,7 +821,9 @@ def correlation_cholesky_transform(
         T_raw[..., tril_row, tril_col] = x
 
         # Add 1s along diagonal
-        T = T_raw + torch.eye(d, dtype=x.dtype, device=x.device).expand_as(T_raw)
+        T = T_raw + torch.eye(d, dtype=x.dtype, device=x.device).expand_as(
+            T_raw
+        )
 
         # Normalize to have unit norm
         U = T / torch.linalg.norm(T, dim=-1, keepdim=True).clamp_min(eps)
@@ -834,12 +835,28 @@ def correlation_cholesky_transform(
 
     elif get_backend() == ProbflowBackend.JAX:
         import jax.numpy as jnp
-        from tensorflow_probability.substrates import jax as tfp_jax
 
-        # TODO: implement in JAX
+        # Pack x into the strictly lower triangular of a d x d matrix
+        T_raw = jnp.zeros((*x.shape[:-1], d, d), dtype=x.dtype)
+        offset = 0
+        for row in range(d):
+            for col in range(row):
+                T_raw = T_raw.at[..., row, col].set(x[..., offset])
+                offset += 1
+
+        # Add 1s along diagonal
+        T = T_raw + jnp.eye(d, dtype=x.dtype)
+
+        # Normalize to have unit norm
+        U = T / jnp.maximum(jnp.linalg.norm(T, axis=-1, keepdims=True), eps)
+
+        # Use the normalized matrix as the Cholesky factor of the correlation matrix
+        if output_tril:
+            return U
+        return U @ jnp.swapaxes(U, -1, -2)
+
     else:
-        import tensorflow as tf
-        import tensorflow_probability as tfp
+        pass
 
         # TODO: implement in tensorflow
 
