@@ -27,7 +27,7 @@ class WishartParameter(Parameter):
     prior : |Distribution| object
         Prior probability distribution function which has been instantiated
         with parameters.
-        Default = :class:`.Wishart` ``(d+1, I(d, d))``
+        Default = :class:`.Wishart` ``(d*d, I(d, d))``
     output_tril : bool
         If False (default), the parameter samples will be full covariance matrices.
         If True, the parameter samples will be lower triangular matrices.
@@ -38,12 +38,6 @@ class WishartParameter(Parameter):
     Examples
     --------
     TODO
-
-    References
-    ----------
-    - Jose C. Pinheiro & Douglas M. Bates.
-      `Unconstrained Parameterizations for Variance-Covariance Matrices <https://dx.doi.org/10.1007/BF00140873>`_
-      *Statistics and Computing*, 1996.
     """
 
     def __init__(
@@ -51,12 +45,13 @@ class WishartParameter(Parameter):
         d: int,
         prior: BaseDistribution | None = None,
         output_tril: bool = False,
+        # TODO: handle shape?
         name: str = "WishartParameter",
     ):
 
         # Prior
         if prior is None:
-            prior = Wishart(d + 1, O.eye(d))
+            prior = Wishart(d * d, O.eye(d))
 
         # Transform
         if output_tril:

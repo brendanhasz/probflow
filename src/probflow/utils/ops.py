@@ -98,7 +98,8 @@ def kl_divergence(
     -------
     kld : Tensor
         The batchwise Kullback–Leibler divergence between P and Q (KL(P || Q)).
-        For Wishart distributions, KL divergence is computed using the analytic formula for TensorFlow, PyTorch, and JAX.
+        For Wishart distributions, KL divergence is computed using the analytic
+        formula for TensorFlow, PyTorch, and JAX.
     """
     # Get the backend distribution if needed
     if isinstance(P, BaseDistribution):
@@ -136,7 +137,10 @@ def kl_divergence(
 def _wishart_kl_pytorch(
     P: BackendDistribution, Q: BackendDistribution
 ) -> BackendTensor:
-    """Calculate KL(P || Q) between two Wishart distributions, for PyTorch."""
+    """Calculate KL(P || Q) between two Wishart distributions, for PyTorch.
+    
+    http://en.wikipedia.org/wiki/Wishart_distribution#KL-divergence
+    """
     import torch
 
     if P.event_shape != Q.event_shape:
@@ -163,7 +167,10 @@ def _wishart_kl_pytorch(
 def _wishart_kl_tensorflow(
     P: BackendDistribution, Q: BackendDistribution
 ) -> BackendTensor:
-    """Calculate KL(P || Q) between two Wishart distributions, for TensorFlow."""
+    """Calculate KL(P || Q) between two Wishart distributions, for TensorFlow.
+    
+    http://en.wikipedia.org/wiki/Wishart_distribution#KL-divergence
+    """
     import tensorflow as tf
 
     if not P.event_shape.is_compatible_with(Q.event_shape):
@@ -194,7 +201,10 @@ def _wishart_kl_tensorflow(
 def _wishart_kl_jax(
     P: BackendDistribution, Q: BackendDistribution
 ) -> BackendTensor:
-    """Calculate KL(P || Q) between two Wishart distributions, for JAX."""
+    """Calculate KL(P || Q) between two Wishart distributions, for JAX.
+    
+    https://en.wikipedia.org/wiki/Wishart_distribution#KL-divergence
+    """
     import jax.numpy as jnp
     from jax.scipy import linalg, special
 
@@ -750,6 +760,83 @@ def log_cholesky_transform(
         if output_tril:
             return E
         return E @ tf.transpose(E)
+
+
+def correlation_cholesky_transform(
+    x: BackendTensor, output_tril: bool = False, eps: float = 1e-12
+) -> BackendTensor:
+    r"""Perform the correlation cholesky transform on a vector of values.
+
+    This turns a vector :math:`\mathbf{x}` of :math:`\frac{d(d-1)}{2}`
+    unconstrained values into a valid :math:`d \times d` correlation matrix.
+    Unlike the log_cholesky_transform, the diagonal elements are constrained to
+    be 1.
+
+    The input vector :math:`\mathbf{x}` is packed into the strictly lower
+    triangular of a :math:`d \times d` matrix :math:`\mathbf{L}_{raw}`.  That
+    matrix is added to an identity matrix and normalized to have unit norm,
+    resulting in the matrix :math:`\mathbf{L}`.
+
+    .. math::
+        \mathbf{L} = \frac{
+            \mathbf{L}_{raw} + \mathbf{I}
+        }{
+            \|\mathbf{L}_{raw} + \mathbf{I}\|
+        }
+
+    which is the Cholesky factor of the :math:`d \times d` correlation matrix
+    :math:`\mathbf{R}`:
+
+    .. math::
+        \mathbf{R} = \mathbf{L} \mathbf{L}^\top
+    
+
+    Parameters
+    ----------
+    x : BackendTensor
+        Vector of unconstrained values of length :math:`\frac{N(N-1)}{2}`.
+    output_tril : bool, default False
+        If True, return the lower triangular matrix instead of the full correlation matrix.
+    """
+
+    # Solve for d where input vector length is d*(d-1)/2 and d must be positive
+    d: int = int((1 + np.sqrt(1 + 8 * x.shape[-1])) / 2)
+    if d * (d - 1) // 2 != x.shape[-1]:
+        raise ValueError(
+            "Input vector length is not compatible with a correlation matrix. "
+            f"Expected length of d*(d-1)/2, got {x.shape[-1]}."
+        )
+
+    if get_backend() == ProbflowBackend.PYTORCH:
+        import numpy as np
+        import torch
+
+        # Pack x into the strictly lower triangular of a d x d matrix
+        T_raw = torch.zeros((*x.shape[:-1], d, d), dtype=get_datatype())
+        tril_row, tril_col = torch.tril_indices(row=d, col=d, offset=-1)
+        T_raw[..., tril_row, tril_col] = x
+
+        # Add 1s along diagonal
+        T = T_raw + torch.eye(d, dtype=get_datatype()).expand_as(T_raw)
+
+        # Normalize to have unit norm
+        U = T / torch.linalg.norm(T, dim=-1, keepdim=True).clamp_min(eps)
+
+        # Use the normalized matrix as the Cholesky factor of the correlation matrix
+        if output_tril:
+            return U
+        return U @ torch.transpose(U, -1, -2)
+
+    elif get_backend() == ProbflowBackend.JAX:
+        import jax.numpy as jnp
+        from tensorflow_probability.substrates import jax as tfp_jax
+
+        # TODO: implement in JAX
+    else:
+        import tensorflow as tf
+        import tensorflow_probability as tfp
+
+        # TODO: implement in tensorflow
 
 
 def transpose(x: BackendTensor) -> BackendTensor:
