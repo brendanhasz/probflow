@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import torch
 
 import probflow as pf
@@ -572,3 +573,83 @@ def test_log_cholesky_transform_output_tril():
     assert torch.allclose(factor, torch.tril(factor))
     assert torch.all(torch.diagonal(factor) > 0)
     assert torch.allclose(covariance, factor @ factor.T)
+
+
+def test_correlation_cholesky_transform():
+    """Tests the correlation Cholesky transform."""
+    pf.set_backend(pf.ProbflowBackend.PYTORCH)
+
+    values = torch.tensor([1.0, 2.0, 3.0], dtype=torch.float64)
+    factor = ops.correlation_cholesky_transform(values, output_tril=True)
+    correlation = ops.correlation_cholesky_transform(values)
+
+    expected_factor = torch.tensor(
+        [
+            [1.0, 0.0, 0.0],
+            [1.0 / np.sqrt(2.0), 1.0 / np.sqrt(2.0), 0.0],
+            [2.0 / np.sqrt(14.0), 3.0 / np.sqrt(14.0), 1.0 / np.sqrt(14.0)],
+        ],
+        dtype=torch.float64,
+    )
+    assert factor.shape == (3, 3)
+    assert torch.allclose(factor, expected_factor)
+    assert torch.allclose(factor, torch.tril(factor))
+    assert torch.allclose(correlation, factor @ factor.T)
+    assert torch.allclose(
+        torch.diagonal(correlation), torch.ones(3, dtype=torch.float64)
+    )
+
+
+def test_correlation_cholesky_transform_batched():
+    """Tests batched correlation Cholesky transforms."""
+    pf.set_backend(pf.ProbflowBackend.PYTORCH)
+
+    values = torch.tensor([[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])
+    factor = ops.correlation_cholesky_transform(values, output_tril=True)
+    correlation = ops.correlation_cholesky_transform(values)
+
+    assert factor.shape == (2, 3, 3)
+    assert correlation.shape == (2, 3, 3)
+    assert torch.allclose(factor[0], torch.eye(3))
+    assert torch.allclose(correlation[0], torch.eye(3))
+    assert torch.allclose(correlation, correlation.transpose(-1, -2))
+    assert torch.allclose(
+        torch.diagonal(correlation, dim1=-2, dim2=-1),
+        torch.ones(2, 3),
+    )
+
+
+def test_correlation_cholesky_transform_zero_values():
+    """Zero unconstrained values produce identity matrices."""
+    pf.set_backend(pf.ProbflowBackend.PYTORCH)
+
+    factor = ops.correlation_cholesky_transform(
+        torch.zeros(3), output_tril=True
+    )
+    correlation = ops.correlation_cholesky_transform(torch.zeros(3))
+
+    assert torch.allclose(factor, torch.eye(3))
+    assert torch.allclose(correlation, torch.eye(3))
+
+
+@pytest.mark.parametrize("length", [2, 4, 5, 7])
+def test_correlation_cholesky_transform_invalid_length(length):
+    """Rejects vector lengths that cannot describe a correlation matrix."""
+    pf.set_backend(pf.ProbflowBackend.PYTORCH)
+
+    with pytest.raises(ValueError, match="not compatible"):
+        ops.correlation_cholesky_transform(torch.zeros(length))
+
+
+def test_correlation_cholesky_transform_gradients():
+    """The PyTorch transform supports reverse-mode gradients."""
+    pf.set_backend(pf.ProbflowBackend.PYTORCH)
+
+    values = torch.tensor(
+        [0.2, -0.4, 0.7], dtype=torch.float64, requires_grad=True
+    )
+    correlation = ops.correlation_cholesky_transform(values)
+    correlation.sum().backward()
+
+    assert values.grad is not None
+    assert torch.all(torch.isfinite(values.grad))

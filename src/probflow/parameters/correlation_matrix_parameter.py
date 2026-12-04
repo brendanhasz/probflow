@@ -83,7 +83,7 @@ class CorrelationMatrixParameter(Parameter):
         shape: int | list[int] = [],
         posterior: type[BaseDistribution] = Normal,
         prior: BaseDistribution | None = Normal(0, 1),
-        transform: Callable | None = None,  # TODO: ops transform N x K -> N x D x D
+        transform: Callable | None = O.correlation_cholesky_transform,
         initializer: dict[str, Callable] = {"loc": xavier, "scale": scale_xavier},
         var_transform: dict[str, Callable | None] = {
             "loc": None,

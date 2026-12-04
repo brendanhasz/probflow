@@ -735,8 +735,8 @@ def log_cholesky_transform(
         import torch
 
         N = int((np.sqrt(1 + 8 * torch.numel(x)) - 1) / 2)
-        E = torch.zeros((N, N), dtype=get_datatype())
-        tril_ix = torch.tril_indices(row=N, col=N, offset=0)
+        E = torch.zeros((N, N), dtype=get_datatype(), device=x.device)
+        tril_ix = torch.tril_indices(row=N, col=N, offset=0, device=x.device)
         E[..., tril_ix[0], tril_ix[1]] = x
         E[..., range(N), range(N)] = torch.exp(torch.diagonal(E))
         if output_tril:
@@ -800,6 +800,8 @@ def correlation_cholesky_transform(
     """
 
     # Solve for d where input vector length is d*(d-1)/2 and d must be positive
+    import numpy as np
+
     d: int = int((1 + np.sqrt(1 + 8 * x.shape[-1])) / 2)
     if d * (d - 1) // 2 != x.shape[-1]:
         raise ValueError(
@@ -808,16 +810,19 @@ def correlation_cholesky_transform(
         )
 
     if get_backend() == ProbflowBackend.PYTORCH:
-        import numpy as np
         import torch
 
         # Pack x into the strictly lower triangular of a d x d matrix
-        T_raw = torch.zeros((*x.shape[:-1], d, d), dtype=get_datatype())
-        tril_row, tril_col = torch.tril_indices(row=d, col=d, offset=-1)
+        T_raw = torch.zeros(
+            (*x.shape[:-1], d, d), dtype=x.dtype, device=x.device
+        )
+        tril_row, tril_col = torch.tril_indices(
+            row=d, col=d, offset=-1, device=x.device
+        )
         T_raw[..., tril_row, tril_col] = x
 
         # Add 1s along diagonal
-        T = T_raw + torch.eye(d, dtype=get_datatype()).expand_as(T_raw)
+        T = T_raw + torch.eye(d, dtype=x.dtype, device=x.device).expand_as(T_raw)
 
         # Normalize to have unit norm
         U = T / torch.linalg.norm(T, dim=-1, keepdim=True).clamp_min(eps)
