@@ -29,6 +29,7 @@ The utils.ops module contains operations which run using the current backend.
 * :func:`.insert_col_of`
 * :func:`.new_variable`
 * :func:`.log_cholesky_transform`
+* :func:`.correlation_cholesky_transform`
 * :func:`.copy_tensor`
 
 ----------
@@ -40,6 +41,7 @@ __all__ = [
     "additive_logistic_transform",
     "cat",
     "copy_tensor",
+    "correlation_cholesky_transform",
     "exp",
     "expand_dims",
     "eye",
@@ -856,9 +858,46 @@ def correlation_cholesky_transform(
         return U @ jnp.swapaxes(U, -1, -2)
 
     else:
-        pass
+        import tensorflow as tf
 
-        # TODO: implement in tensorflow
+        # Pack x into the strictly lower triangular of a d x d matrix.
+        # Flatten batch dimensions so tensor_scatter_nd_update can address
+        # (batch, row, column) entries uniformly.
+        batch_shape = tf.shape(x)[:-1]
+        flat_x = tf.reshape(x, (-1, d * (d - 1) // 2))
+        batch_size = tf.shape(flat_x)[0]
+        T_raw = tf.zeros((batch_size, d, d), dtype=x.dtype)
+
+        offset = 0
+        for row in range(d):
+            for col in range(row):
+                indices = tf.stack(
+                    [
+                        tf.range(batch_size),
+                        tf.fill([batch_size], row),
+                        tf.fill([batch_size], col),
+                    ],
+                    axis=1,
+                )
+                T_raw = tf.tensor_scatter_nd_update(
+                    T_raw, indices, flat_x[..., offset]
+                )
+                offset += 1
+
+        T_raw = tf.reshape(
+            T_raw, tf.concat([batch_shape, [d, d]], axis=0)
+        )
+
+        # Add 1s along the diagonal.
+        T = T_raw + tf.eye(d, batch_shape=batch_shape, dtype=x.dtype)
+
+        # Normalize each row to have unit norm.
+        norm = tf.linalg.norm(T, axis=-1, keepdims=True)
+        U = T / tf.maximum(norm, tf.cast(eps, x.dtype))
+
+        if output_tril:
+            return U
+        return tf.linalg.matmul(U, U, transpose_b=True)
 
 
 def transpose(x: BackendTensor) -> BackendTensor:

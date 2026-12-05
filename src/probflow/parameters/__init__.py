@@ -45,6 +45,7 @@ __all__ = [
     "BoundedParameter",
     "CategoricalParameter",
     "CenteredParameter",
+    "CorrelationMatrixParameter",
     "DeterministicParameter",
     "DirichletParameter",
     "MultivariateNormalParameter",
@@ -58,6 +59,7 @@ __all__ = [
 from .bounded_parameter import BoundedParameter
 from .categorical_parameter import CategoricalParameter
 from .centered_parameter import CenteredParameter
+from .correlation_matrix_parameter import CorrelationMatrixParameter
 from .deterministic_parameter import DeterministicParameter
 from .dirichlet_parameter import DirichletParameter
 from .multivariate_normal_parameter import MultivariateNormalParameter
