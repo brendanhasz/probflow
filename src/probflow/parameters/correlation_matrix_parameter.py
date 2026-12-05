@@ -81,7 +81,7 @@ class CorrelationMatrixParameter(Parameter):
         d: int = 2,
         shape: int | list[int] = [],
         posterior: type[BaseDistribution] = Normal,
-        prior: BaseDistribution | None = Normal(0, 1),
+        prior: BaseDistribution | None = None,
         transform: Callable | None = O.correlation_cholesky_transform,
         initializer: dict[str, Callable] = {
             "loc": xavier,
@@ -103,7 +103,12 @@ class CorrelationMatrixParameter(Parameter):
         # Create shape of underlying variable array
         if isinstance(shape, int):
             shape = [shape]
-        shape = shape + [d * (d - 1) // 2]
+        n_unconstrained = d * (d - 1) // 2
+        shape = shape + [n_unconstrained]
+
+        # Default prior is Normal(0, 1), match shape so prior sampling works
+        if prior is None:
+            prior = Normal(O.zeros(shape), O.ones(shape))
 
         # Initialize the parameter
         super().__init__(
