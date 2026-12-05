@@ -739,8 +739,9 @@ def log_cholesky_transform(
         import torch
 
         N = int((np.sqrt(1 + 8 * torch.numel(x)) - 1) / 2)
-        E = torch.zeros((N, N), dtype=get_datatype(), device=x.device)
-        tril_ix = torch.tril_indices(row=N, col=N, offset=0, device=x.device)
+        device = x.device  # type: ignore
+        E = torch.zeros((N, N), dtype=get_datatype(), device=device)
+        tril_ix = torch.tril_indices(row=N, col=N, offset=0, device=device)
         E[..., tril_ix[0], tril_ix[1]] = x
         E[..., range(N), range(N)] = torch.exp(torch.diagonal(E))
         if output_tril:
@@ -814,18 +815,17 @@ def correlation_cholesky_transform(
         import torch
 
         # Pack x into the strictly lower triangular of a d x d matrix
+        device = x.device  # type: ignore
         T_raw = torch.zeros(
-            (*x.shape[:-1], d, d), dtype=x.dtype, device=x.device
+            (*x.shape[:-1], d, d), dtype=x.dtype, device=device
         )
         tril_row, tril_col = torch.tril_indices(
-            row=d, col=d, offset=-1, device=x.device
+            row=d, col=d, offset=-1, device=device
         )
         T_raw[..., tril_row, tril_col] = x
 
         # Add 1s along diagonal
-        T = T_raw + torch.eye(d, dtype=x.dtype, device=x.device).expand_as(
-            T_raw
-        )
+        T = T_raw + torch.eye(d, dtype=x.dtype, device=device).expand_as(T_raw)
 
         # Normalize to have unit norm
         U = T / torch.linalg.norm(T, dim=-1, keepdim=True).clamp_min(eps)
@@ -884,9 +884,7 @@ def correlation_cholesky_transform(
                 )
                 offset += 1
 
-        T_raw = tf.reshape(
-            T_raw, tf.concat([batch_shape, [d, d]], axis=0)
-        )
+        T_raw = tf.reshape(T_raw, tf.concat([batch_shape, [d, d]], axis=0))
 
         # Add 1s along the diagonal.
         T = T_raw + tf.eye(d, batch_shape=batch_shape, dtype=x.dtype)

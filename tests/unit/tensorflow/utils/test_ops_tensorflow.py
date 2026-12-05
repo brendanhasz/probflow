@@ -547,7 +547,9 @@ def test_correlation_cholesky_transform():
     assert factor.shape == (3, 3)
     assert np.allclose(to_numpy(factor), to_numpy(expected_factor))
     assert np.allclose(to_numpy(factor), np.tril(to_numpy(factor)))
-    assert np.allclose(to_numpy(correlation), to_numpy(factor @ tf.transpose(factor)))
+    assert np.allclose(
+        to_numpy(correlation), to_numpy(factor @ tf.transpose(factor))
+    )
     assert np.allclose(
         tf.linalg.diag_part(correlation).numpy(),
         np.ones(3),
