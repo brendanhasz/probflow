@@ -278,6 +278,9 @@ def test_Model_0D():
     # summary method should run
     my_model.summary()
 
+    # should be able to plot the ELBO
+    my_model.plot_elbo()
+
 
 def test_Model_force_eager():
     """Tests fitting probflow.model.Model forcing eager=True."""
