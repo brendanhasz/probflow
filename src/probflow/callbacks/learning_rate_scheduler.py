@@ -66,3 +66,34 @@ class LearningRateScheduler(Callback):
         plt.plot(self.epochs, self.learning_rate, **kwargs)
         plt.xlabel("Epoch")
         plt.ylabel("Learning Rate")
+
+
+class LearningRateAnnealer(LearningRateScheduler):
+    """Decay the learning rate across epochs.
+
+    Parameters
+    ----------
+    epochs : int
+        Total number of epochs over which to decay the learning rate.
+    lr_start : float
+        Initial learning rate at the start of training.
+    lr_end : float, optional
+        Final learning rate at the end of training.  Default = 0.0
+    verbose : bool
+        Whether to print the learning rate each epoch (if True) or not (if
+        False).  Default = False
+    """
+
+    def __init__(self, epochs: int, lr_start: float, lr_end: float = 0.0, verbose: bool = False):
+
+        # Check type
+        if not isinstance(epochs, int):
+            raise TypeError("epochs must be an int")
+        if not isinstance(lr_start, float):
+            raise TypeError("lr_start must be a float")
+        if not isinstance(lr_end, float):
+            raise TypeError("lr_end must be a float")
+
+        # Linear decay from lr_start to lr_end over the given number of epochs
+        fn = lambda epoch: (epochs - epoch) / epochs * (lr_start - lr_end) + lr_end
+        super().__init__(fn=fn, verbose=verbose)
