@@ -7,6 +7,7 @@ training process.
 * :class:`.KLWeightScheduler` - set the KL weight by epoch
 * :class:`.LearningRateScheduler` - set the learning rate by epoch
 * :class:`.LearningRateAnnealer` - decay the learning rate across epochs
+* :class:`.LearningRateCyclicalAnnealer` - cycle the learning rate across epochs
 * :class:`.MonitorELBO` - record the ELBO loss over the course of training
 * :class:`.MonitorMetric` - record a metric over the course of training
 * :class:`.MonitorParameter` - record a parameter over the course of training
@@ -25,6 +26,7 @@ __all__ = [
     "MonitorMetric",
     "MonitorParameter",
     "LearningRateAnnealer",
+    "LearningRateCyclicalAnnealer",
     "TimeOut",
 ]
 
@@ -34,6 +36,7 @@ from .early_stopping import EarlyStopping
 from .kl_weight_scheduler import KLWeightScheduler
 from .learning_rate_scheduler import LearningRateScheduler
 from .learning_rate_scheduler import LearningRateAnnealer
+from .learning_rate_scheduler import LearningRateCyclicalAnnealer
 from .monitor_elbo import MonitorELBO
 from .monitor_metric import MonitorMetric
 from .monitor_parameter import MonitorParameter
