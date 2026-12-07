@@ -8,6 +8,41 @@ Bayesian Correlation
 
 .. include:: ../macros.hrst
 
+
+.. admonition:: TLDR
+
+    Bivariate correlation (Pearson's :math:`\rho`):
+
+    .. code-block:: python3
+
+        class BayesianCorrelation(pf.Model):
+            def __init__(self):
+                self.rho = pf.BoundedParameter(min=-1, max=1, name="rho")
+
+            def __call__(self):
+                cov = tf.eye(2) + self.rho() * tf.abs(tf.eye(2) - 1)
+                return pf.MultivariateNormal(tf.zeros([2]), cov)
+                
+        # x is data array of shape (N, 2)
+        model = BayesianCorrelation()
+        model.fit(x)
+
+    Fitting a multivariate correlation:
+
+    .. code-block:: python3
+
+        class BayesianCorrelationMultivariate(pf.Model):
+            def __init__(self, d: int):
+                self.mu = tf.zeros([d])
+                self.R = pf.CorrelationMatrixParameter(d=d)
+
+            def __call__(self):
+                return pf.MultivariateNormal(self.mu, self.R())
+
+        # x is data array of shape (N, d)
+        model = BayesianCorrelationMultivariate(d=x.shape[1])
+        model.fit(x)
+
 .. code-block:: python3
 
     import matplotlib.pyplot as plt
