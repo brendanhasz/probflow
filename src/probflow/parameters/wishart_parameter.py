@@ -61,7 +61,7 @@ class WishartParameter(Parameter):
 
         # Initializer and variable transforms
         initializer = {
-            "df": lambda x: xavier([1]),
+            "df": lambda x: O.zeros([]),
             "scale_tril": lambda x: xavier([int(d * (d + 1) / 2)]),
         }
         var_transform: dict[str, Callable[..., Any] | None] = {

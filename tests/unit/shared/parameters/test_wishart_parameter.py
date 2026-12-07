@@ -32,9 +32,8 @@ def test_WishartParameter_samples():
 
     # Multiple samples
     samples = param.posterior_sample(10)
-    assert samples.ndim == 4
-    assert samples.shape[0] == 10
-    assert samples.shape[-2:] == (d, d)
+    assert samples.ndim == 3
+    assert samples.shape == (10, d, d)
 
     # Prior samples
     prior_sample = param.prior_sample()
