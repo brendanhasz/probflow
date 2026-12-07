@@ -9,9 +9,9 @@ import numpy as np
 import pandas as pd
 
 import probflow.utils.ops as O
+from probflow.callbacks.monitor_elbo import MonitorELBO
 from probflow.data import make_generator
 from probflow.data.data_generator import DataGenerator
-from probflow.callbacks.monitor_elbo import MonitorELBO
 from probflow.modules import Module
 from probflow.utils.base import BaseCallback, BaseModel
 from probflow.utils.casting import to_numpy
@@ -347,7 +347,7 @@ class Model(BaseModel, Module):
             Additional keyword arguments are passed to MonitorELBO.plot
         """
         self._monitor_elbo_callback.plot(x=x, **kwargs)
-    
+
     def _sample(
         self,
         x: TensorLike | DataGenerator,

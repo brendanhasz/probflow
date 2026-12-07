@@ -21,12 +21,12 @@ __all__ = [
     "Callback",
     "EarlyStopping",
     "KLWeightScheduler",
+    "LearningRateAnnealer",
+    "LearningRateCyclicalAnnealer",
     "LearningRateScheduler",
     "MonitorELBO",
     "MonitorMetric",
     "MonitorParameter",
-    "LearningRateAnnealer",
-    "LearningRateCyclicalAnnealer",
     "TimeOut",
 ]
 
@@ -34,9 +34,11 @@ __all__ = [
 from .callback import Callback
 from .early_stopping import EarlyStopping
 from .kl_weight_scheduler import KLWeightScheduler
-from .learning_rate_scheduler import LearningRateScheduler
-from .learning_rate_scheduler import LearningRateAnnealer
-from .learning_rate_scheduler import LearningRateCyclicalAnnealer
+from .learning_rate_scheduler import (
+    LearningRateAnnealer,
+    LearningRateCyclicalAnnealer,
+    LearningRateScheduler,
+)
 from .monitor_elbo import MonitorELBO
 from .monitor_metric import MonitorMetric
 from .monitor_parameter import MonitorParameter

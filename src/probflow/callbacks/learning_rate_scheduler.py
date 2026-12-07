@@ -100,7 +100,13 @@ class LearningRateAnnealer(LearningRateScheduler):
         False).  Default = False
     """
 
-    def __init__(self, epochs: int, lr_start: float, lr_end: float = 0.0, verbose: bool = False):
+    def __init__(
+        self,
+        epochs: int,
+        lr_start: float,
+        lr_end: float = 0.0,
+        verbose: bool = False,
+    ):
 
         # Check type
         if not isinstance(epochs, int):
@@ -111,7 +117,9 @@ class LearningRateAnnealer(LearningRateScheduler):
             raise TypeError("lr_end must be a float")
 
         # Linear decay from lr_start to lr_end over the given number of epochs
-        fn = lambda epoch: (epochs - epoch) / epochs * (lr_start - lr_end) + lr_end
+        fn = lambda epoch: (
+            (epochs - epoch) / epochs * (lr_start - lr_end) + lr_end
+        )
         super().__init__(fn=fn, verbose=verbose)
 
 
@@ -137,7 +145,8 @@ class LearningRateCyclicalAnnealer(LearningRateScheduler):
         False).  Default = False
     """
 
-    def __init__(self, 
+    def __init__(
+        self,
         epochs: int,
         lr_max: float,
         lr_min: float = 0.0,
@@ -164,9 +173,25 @@ class LearningRateCyclicalAnnealer(LearningRateScheduler):
             raise TypeError("verbose must be a bool")
 
         # Cyclical learning rate, optionally with warm restarts and linear decay
-        cyclic_fn_cold_restarts = lambda epoch: 0.5 * (1 + np.cos(2 * np.pi * epoch / epochs * n_cycles)) * (lr_max - lr_min) + lr_min
-        cyclic_fn_warm_restarts = lambda epoch: 0.5 * (1 + np.cos(2 * np.pi * epoch / epochs * n_cycles / 2 % np.pi)) * (lr_max - lr_min) + lr_min
-        cyclic_fn = cyclic_fn_warm_restarts if warm_restarts else cyclic_fn_cold_restarts
-        decayed_cyclic_fn = lambda epoch: cyclic_fn(epoch) * (epochs - epoch) / epochs
+        cyclic_fn_cold_restarts = lambda epoch: (
+            0.5
+            * (1 + np.cos(2 * np.pi * epoch / epochs * n_cycles))
+            * (lr_max - lr_min)
+            + lr_min
+        )
+        cyclic_fn_warm_restarts = lambda epoch: (
+            0.5
+            * (1 + np.cos(2 * np.pi * epoch / epochs * n_cycles / 2 % np.pi))
+            * (lr_max - lr_min)
+            + lr_min
+        )
+        cyclic_fn = (
+            cyclic_fn_warm_restarts
+            if warm_restarts
+            else cyclic_fn_cold_restarts
+        )
+        decayed_cyclic_fn = lambda epoch: (
+            cyclic_fn(epoch) * (epochs - epoch) / epochs
+        )
         final_fn = decayed_cyclic_fn if decay else cyclic_fn
         super().__init__(fn=final_fn, verbose=verbose)
