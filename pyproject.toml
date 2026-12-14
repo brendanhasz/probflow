@@ -32,7 +32,7 @@ tensorflow = [
     "tensorflow >= 2.2.0",
     "tensorflow-probability >= 0.10.0",
     "tf_keras",
-    "setuptools; python_version >= '3.13'",
+    "setuptools; python_version >= '3.12'",
 ]
 pytorch = [
     "torch >= 1.5.0",
