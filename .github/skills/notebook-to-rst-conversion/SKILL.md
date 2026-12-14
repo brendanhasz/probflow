@@ -15,6 +15,7 @@ This skill converts an existing Jupyter notebook into a documentation example wh
 - **Copy code cells exactly.** Do not edit, clean up, refactor, or add code comments unless the user explicitly requests code changes.
 - **Preserve notebook order.** Place markdown and code cells in their original sequence.
 - **Convert structure only.** Translate notebook formatting into RST constructs without changing the text's meaning or source content.
+- **Add a Colab badge under the title.** Place a `|Colab Badge|` substitution immediately below the RST title and define it with `../img/colab-badge.svg`, targeting the source notebook at `https://colab.research.google.com/github/brendanhasz/probflow/blob/main/notebooks/<source notebook filename>`.
 - **Extract every embedded PNG output.** Save notebook images as supporting files beneath `docs/examples/img/<notebook-name>/`.
 - **Register the example.** Add the generated RST file to `docs/examples/examples.rst` in a logical position.
 - **Use the uv environment** for scripts and documentation builds.
@@ -70,6 +71,20 @@ becomes:
 Generating Data
 ---------------
 ```
+
+Add the Colab badge immediately below the converted title. Use the source notebook filename in the Colab URL.  For example:
+
+```rst
+Missing Data Imputation
+=======================
+
+|Colab Badge|
+
+.. |Colab Badge| image:: ../img/colab-badge.svg
+    :target: https://colab.research.google.com/github/brendanhasz/probflow/blob/main/notebooks/MissingDataImputation.ipynb
+```
+
+The title can be followed by the badge on a separate line rather than displayed inline. Always use `../img/colab-badge.svg` for example RST files and preserve the repository owner, branch, and `notebooks/` path in the target URL.
 
 ### 3. Preserve Code Cells Exactly
 

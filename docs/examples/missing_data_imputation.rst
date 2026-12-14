@@ -1,6 +1,11 @@
 Missing Data Imputation
 =======================
 
+|Colab Badge|
+
+.. |Colab Badge| image:: ../img/colab-badge.svg
+    :target: https://colab.research.google.com/github/brendanhasz/probflow/blob/main/notebooks/MissingDataImputation.ipynb
+
 .. include:: ../macros.hrst
 
 Bayesian models allow for flexible and natural handling of missing data.  Essentially, you can treat your missing data as parameters to be learned by the model, alongside with all the other model parameters.  With a Bayesian model this means you can get not just estimates for your missing data, but also uncertainty intervals around their values.
