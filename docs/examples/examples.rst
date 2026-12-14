@@ -20,6 +20,7 @@ Here are some examples of how to use ProbFlow to build, fit, and diagnose severa
    ar
    correlation
    fitting_a_normal_distribution
+   missing_data_imputation
    gmm
    stochastic_volatility
    normalizing_flows
