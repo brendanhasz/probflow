@@ -1,6 +1,11 @@
 Fitting a Normal Distribution
 =============================
 
+|Colab Badge|
+
+.. |Colab Badge| image:: ../img/colab-badge.svg
+    :target: https://colab.research.google.com/github/brendanhasz/probflow/blob/main/notebooks/FittingANormalDistribution.ipynb
+
 .. include:: ../macros.hrst
 
 

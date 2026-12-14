@@ -4,7 +4,7 @@ Bayesian Correlation
 |Colab Badge|
 
 .. |Colab Badge| image:: ../img/colab-badge.svg
-    :target: https://colab.research.google.com/drive/19ZbyyIXh7kRa3lusY3sK5lWkpFvxkgOn
+    :target: https://colab.research.google.com/github/brendanhasz/probflow/blob/main/notebooks/BayesianCorrelation.ipynb
 
 .. include:: ../macros.hrst
 
