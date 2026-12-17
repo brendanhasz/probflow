@@ -44,6 +44,33 @@ def test_WishartParameter_samples():
     assert prior_samples.shape == (7, d, d)
 
 
+def test_WishartParameter_batch_shape():
+    """Batch shape is added to variables and posterior samples."""
+    d = 3
+    batch_shape = [4, 5]
+    param = WishartParameter(d, batch_shape=batch_shape)
+
+    assert list(param.untransformed_variables["scale_tril"].shape) == [
+        4,
+        5,
+        6,
+    ]
+    assert list(param.untransformed_variables["df"].shape) == [4, 5]
+
+    mean = param.posterior_mean()
+    assert mean.shape == (4, 5, d, d)
+
+    samples = param.posterior_sample(10)
+    assert samples.shape == (10, 4, 5, d, d)
+
+    prior_samples = param.prior_sample(10)
+    assert prior_samples.shape == (10, 4, 5, d, d)
+
+    tril_param = WishartParameter(d, output_tril=True, batch_shape=batch_shape)
+    tril_samples = tril_param.posterior_sample(10)
+    assert tril_samples.shape == (10, 4, 5, d, d)
+
+
 def test_WishartParameter_default_prior():
     """Default prior is a Wishart, custom priors are respected."""
     param = WishartParameter(3)

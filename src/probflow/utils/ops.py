@@ -738,9 +738,11 @@ def log_cholesky_transform(
         import numpy as np
         import torch
 
-        N = int((np.sqrt(1 + 8 * torch.numel(x)) - 1) / 2)
+        N = int((np.sqrt(1 + 8 * x.shape[-1]) - 1) / 2)
         device = x.device  # type: ignore
-        E = torch.zeros((N, N), dtype=get_datatype(), device=device)
+        E = torch.zeros(
+            (*x.shape[:-1], N, N), dtype=get_datatype(), device=device
+        )
         tril_ix = torch.tril_indices(row=N, col=N, offset=0, device=device)
         E[..., tril_ix[0], tril_ix[1]] = x
         E[..., range(N), range(N)] = torch.exp(torch.diagonal(E))
@@ -748,23 +750,36 @@ def log_cholesky_transform(
             return E
         return E @ torch.transpose(E, -1, -2)
     elif get_backend() == ProbflowBackend.JAX:
+        import math
+
         import jax.numpy as jnp
         from tensorflow_probability.substrates import jax as tfp_jax
 
         E = tfp_jax.math.fill_triangular(x)
-        E = E - jnp.diag(jnp.diagonal(E)) + jnp.diag(jnp.exp(jnp.diagonal(E)))
+        d = int((math.sqrt(1 + 8 * x.shape[-1]) - 1) / 2)
+        diagonal_indices = jnp.array(
+            [i * (i + 3) // 2 for i in range(d)], dtype=jnp.int32
+        )
+        E = E.at[..., jnp.arange(d), jnp.arange(d)].set(
+            jnp.exp(x[..., diagonal_indices])
+        )
         if output_tril:
             return E
         return E @ jnp.swapaxes(E, -1, -2)
     else:
+        import math
+
         import tensorflow as tf
         import tensorflow_probability as tfp
 
+        d = int((math.sqrt(1 + 8 * x.shape[-1]) - 1) / 2)
+        diagonal_indices = [i * (i + 3) // 2 for i in range(d)]
+        diagonal = tf.exp(tf.gather(x, diagonal_indices, axis=-1))
         E = tfp.math.fill_triangular(x)
-        E = tf.linalg.set_diag(E, tf.exp(tf.linalg.tensor_diag_part(E)))
+        E = tf.linalg.set_diag(E, diagonal)
         if output_tril:
             return E
-        return E @ tf.transpose(E)
+        return E @ tf.linalg.matrix_transpose(E)
 
 
 def correlation_cholesky_transform(

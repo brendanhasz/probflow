@@ -28,6 +28,9 @@ class WishartParameter(Parameter):
         Prior probability distribution function which has been instantiated
         with parameters.
         Default = :class:`.Wishart` ``(d*d, I(d, d))``
+    batch_shape : int or list[int]
+        Shape of independent Wishart parameter batches.
+        Default = ``[]``
     output_tril : bool
         If False (default), the parameter samples will be full covariance matrices.
         If True, the parameter samples will be lower triangular matrices.
@@ -45,13 +48,19 @@ class WishartParameter(Parameter):
         d: int,
         prior: BaseDistribution | None = None,
         output_tril: bool = False,
-        # TODO: handle shape?
+        batch_shape: int | list[int] | tuple[int, ...] = [],
         name: str = "WishartParameter",
     ):
 
+        # Make batch shape a list
+        if isinstance(batch_shape, int):
+            batch_shape = [batch_shape]
+        else:
+            batch_shape = list(batch_shape)
+
         # Prior
         if prior is None:
-            prior = Wishart(d * d, O.eye(d))
+            prior = Wishart(O.full(batch_shape, d * d), O.eye(d))
 
         # Transform
         if output_tril:
@@ -61,8 +70,10 @@ class WishartParameter(Parameter):
 
         # Initializer and variable transforms
         initializer = {
-            "df": lambda x: O.zeros([]),
-            "scale_tril": lambda x: xavier([int(d * (d + 1) / 2)]),
+            "df": lambda x: O.zeros(batch_shape),
+            "scale_tril": lambda x: xavier(
+                batch_shape + [int(d * (d + 1) / 2)]
+            ),
         }
         var_transform: dict[str, Callable[..., Any] | None] = {
             "df": lambda x: d + O.exp(x),
@@ -72,6 +83,7 @@ class WishartParameter(Parameter):
         }
 
         super().__init__(
+            shape=batch_shape,
             posterior=Wishart,
             prior=prior,
             transform=transform,
