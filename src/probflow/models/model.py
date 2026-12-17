@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 import probflow.utils.ops as O
+from probflow.callbacks.monitor_elbo import MonitorELBO
 from probflow.data import make_generator
 from probflow.data.data_generator import DataGenerator
 from probflow.modules import Module
@@ -268,6 +269,10 @@ class Model(BaseModel, Module):
             n_mc=n_mc,
         )
 
+        # Always monitor the ELBO
+        self._monitor_elbo_callback = MonitorELBO()
+        callbacks += [self._monitor_elbo_callback]
+
         # Assign model param to callbacks
         for c in callbacks:
             c.model = self
@@ -329,6 +334,19 @@ class Model(BaseModel, Module):
             raise TypeError("w must be a float")
         else:
             self._kl_weight = w
+
+    def plot_elbo(self, x: str = "epoch", **kwargs) -> None:
+        """Plot the ELBO as a function of epoch.
+
+        Parameters
+        ----------
+        x : str {'epoch' or 'time'}
+            Whether to plot the metric as a function of epoch or wall time
+            Default is to plot by epoch.
+        **kwargs
+            Additional keyword arguments are passed to MonitorELBO.plot
+        """
+        self._monitor_elbo_callback.plot(x=x, **kwargs)
 
     def _sample(
         self,

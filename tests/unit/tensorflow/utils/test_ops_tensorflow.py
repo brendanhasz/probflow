@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 import tensorflow as tf
 import tensorflow_probability as tfp
 
@@ -29,6 +30,42 @@ def test_kl_divergence():
     # Should auto-convert probflow distibutions
     dist = pf.Normal(0, 1)
     assert to_numpy(ops.kl_divergence(dist, dist)) == 0.0
+
+
+def test_wishart_kl_divergence():
+    """Tests kl_divergence for Wishart distributions in tensorflow."""
+
+    def kl(df_p, scale_p, df_q, scale_q):
+        p = tfp.distributions.WishartTriL(df_p, scale_p)
+        q = tfp.distributions.WishartTriL(df_q, scale_q)
+        return ops.kl_divergence(p, q)
+
+    inputs = [
+        tf.constant(6.0, dtype=tf.float64),
+        tf.constant([[2.0, 0.0], [1.0, 1.0]], dtype=tf.float64),
+        tf.constant(4.0, dtype=tf.float64),
+        tf.constant([[1.0, 0.0], [0.2, 1.5]], dtype=tf.float64),
+    ]
+    theoretical, numerical = tf.test.compute_gradient(kl, inputs)
+    for actual, expected in zip(theoretical, numerical):
+        np.testing.assert_allclose(actual, expected, rtol=1e-4, atol=1e-5)
+
+
+def test_wishart_kl_divergence_tf_function():
+    @tf.function(
+        input_signature=[
+            tf.TensorSpec([None, None], tf.float32),
+            tf.TensorSpec([None, None], tf.float32),
+        ]
+    )
+    def kl(scale_p, scale_q):
+        p = tfp.distributions.WishartTriL(6.0, scale_p)
+        q = tfp.distributions.WishartTriL(4.0, scale_q)
+        return ops.kl_divergence(p, q)
+
+    actual = kl([[2.0, 0.0], [1.0, 1.0]], tf.eye(2))
+    expected = 97 / 6 - 6 * np.log(2) - np.log(3) - 2 * np.euler_gamma
+    np.testing.assert_allclose(actual.numpy(), expected, rtol=1e-5)
 
 
 def test_squeeze():
@@ -478,3 +515,92 @@ def test_gather():
     assert to_numpy(output)[0, 3] == 1.0
     assert to_numpy(output)[1, 3] == 3.0
     assert to_numpy(output)[2, 3] == 5.0
+
+
+def test_log_cholesky_transform_output_tril():
+    """Tests the lower-triangular output of the log-Cholesky transform."""
+    values = tf.constant([0.1, 0.2, 0.3])
+    factor = ops.log_cholesky_transform(values, output_tril=True)
+    covariance = ops.log_cholesky_transform(values)
+
+    factor_array = to_numpy(factor)
+    assert factor.shape == (2, 2)
+    assert np.allclose(factor_array, np.tril(factor_array))
+    assert np.all(np.diag(factor_array) > 0)
+    assert np.allclose(to_numpy(covariance), factor_array @ factor_array.T)
+
+
+def test_correlation_cholesky_transform():
+    """Tests the correlation Cholesky transform."""
+    values = tf.constant([1.0, 2.0, 3.0], dtype=tf.float64)
+    factor = ops.correlation_cholesky_transform(values, output_tril=True)
+    correlation = ops.correlation_cholesky_transform(values)
+
+    expected_factor = tf.constant(
+        [
+            [1.0, 0.0, 0.0],
+            [1.0 / np.sqrt(2.0), 1.0 / np.sqrt(2.0), 0.0],
+            [2.0 / np.sqrt(14.0), 3.0 / np.sqrt(14.0), 1.0 / np.sqrt(14.0)],
+        ],
+        dtype=tf.float64,
+    )
+    assert factor.shape == (3, 3)
+    assert np.allclose(to_numpy(factor), to_numpy(expected_factor))
+    assert np.allclose(to_numpy(factor), np.tril(to_numpy(factor)))
+    assert np.allclose(
+        to_numpy(correlation), to_numpy(factor @ tf.transpose(factor))
+    )
+    assert np.allclose(
+        tf.linalg.diag_part(correlation).numpy(),
+        np.ones(3),
+    )
+
+
+def test_correlation_cholesky_transform_batched():
+    """Tests batched correlation Cholesky transforms."""
+    values = tf.constant([[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])
+    factor = ops.correlation_cholesky_transform(values, output_tril=True)
+    correlation = ops.correlation_cholesky_transform(values)
+
+    assert factor.shape == (2, 3, 3)
+    assert correlation.shape == (2, 3, 3)
+    assert np.allclose(to_numpy(factor[0]), np.eye(3))
+    assert np.allclose(to_numpy(correlation[0]), np.eye(3))
+    assert np.allclose(
+        to_numpy(correlation),
+        to_numpy(tf.linalg.matrix_transpose(correlation)),
+    )
+    assert np.allclose(
+        tf.linalg.diag_part(correlation).numpy(),
+        np.ones((2, 3)),
+    )
+
+
+def test_correlation_cholesky_transform_zero_values():
+    """Zero unconstrained values produce identity matrices."""
+    factor = ops.correlation_cholesky_transform(tf.zeros(3), output_tril=True)
+    correlation = ops.correlation_cholesky_transform(tf.zeros(3))
+
+    assert np.allclose(to_numpy(factor), np.eye(3))
+    assert np.allclose(to_numpy(correlation), np.eye(3))
+
+
+@pytest.mark.parametrize("length", [2, 4, 5, 7])
+def test_correlation_cholesky_transform_invalid_length(length):
+    """Rejects vector lengths that cannot describe a correlation matrix."""
+    with pytest.raises(ValueError, match="not compatible"):
+        ops.correlation_cholesky_transform(tf.zeros(length))
+
+
+def test_correlation_cholesky_transform_gradients():
+    """The TensorFlow transform supports reverse-mode gradients."""
+    values = tf.Variable([0.2, -0.4, 0.7], dtype=tf.float64)
+
+    with tf.GradientTape() as tape:
+        correlation = ops.correlation_cholesky_transform(values)
+        loss = tf.reduce_sum(correlation)
+
+    gradient = tape.gradient(loss, values)
+
+    assert gradient.shape == values.shape
+    assert np.all(np.isfinite(gradient.numpy()))

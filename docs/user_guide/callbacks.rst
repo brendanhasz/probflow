@@ -106,6 +106,19 @@ Or as a function of walltime:
    :width: 70 %
    :align: center
 
+Note that for convenience, the ELBO is always monitored automatically by the model,
+so you don't need to explicitly add a :class:`.MonitorELBO` callback unless you want
+to access it separately.  To plot the ELBO after fitting a model, you can use the
+:meth:`.Model.plot_elbo` method:
+
+.. code-block:: python3
+
+    model.fit(x_train, y_train)
+    model.plot_elbo()
+
+.. image:: img/callbacks/elbo1.svg
+   :width: 70 %
+   :align: center
 
 .. _user-guide-early-stopping:
 
@@ -275,6 +288,21 @@ Or, to use a cyclical annealing learning rate:
    :width: 70 %
    :align: center
 
+
+The :class:`.LearningRateAnnealer` callback can be used for linearly annealing the 
+learning rate over the course of training, without having to define a custom function:
+
+.. code-block:: python3
+
+    lr_annealer = pf.LearningRateAnnealer(epochs=100, lr_start=1e-3, lr_end=1e-4)
+
+    model.fit(x_train, y_train, epochs=100, callbacks=[lr_annealer])
+
+    lr_annealer.plot()
+
+.. image:: img/callbacks/lr1.svg
+   :width: 70 %
+   :align: center
 
 .. _user-guide-kl-scheduler:
 
