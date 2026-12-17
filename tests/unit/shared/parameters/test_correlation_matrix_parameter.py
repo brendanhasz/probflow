@@ -46,7 +46,10 @@ def test_CorrelationMatrixParameter_samples():
 def test_CorrelationMatrixParameter_batched_shape():
     """Parameter arrays return a correlation matrix at each batch position."""
     d = 3
-    param = CorrelationMatrixParameter(d, shape=[5, 2])
+    param = CorrelationMatrixParameter(d, batch_shape=[5, 2])
+
+    assert list(param.untransformed_variables["loc"].shape) == [5, 2, 3]
+    assert list(param.untransformed_variables["scale"].shape) == [5, 2, 3]
 
     mean = param.posterior_mean()
     assert mean.shape == (5, 2, d, d)

@@ -45,8 +45,8 @@ class CorrelationMatrixParameter(Parameter):
     ----------
     d : int > 2
         Dimension of the correlation matrix (number of rows/columns).
-    shape : int | list[int]
-        Shape of the parameter array.
+    batch_shape : int | list[int]
+        Shape of independent correlation matrix parameter batches.
         Default = ``[]`` (i.e. just a single correlation matrix)
     posterior : |Distribution| class
         Probability distribution class to use to approximate the posterior.
@@ -79,7 +79,7 @@ class CorrelationMatrixParameter(Parameter):
     def __init__(
         self,
         d: int = 2,
-        shape: int | list[int] = [],
+        batch_shape: int | list[int] | tuple[int, ...] = [],
         posterior: type[BaseDistribution] = Normal,
         prior: BaseDistribution | None = None,
         transform: Callable | None = O.correlation_cholesky_transform,
@@ -100,19 +100,30 @@ class CorrelationMatrixParameter(Parameter):
         if d < 2:
             raise ValueError("d must be >1")
 
+        # Make batch shape a list
+        if isinstance(batch_shape, int):
+            batch_shape = [batch_shape]
+        else:
+            batch_shape = list(batch_shape)
+
+        # Check values
+        if any(e < 1 for e in batch_shape):
+            raise ValueError("all shapes must be >0")
+
         # Create shape of underlying variable array
-        if isinstance(shape, int):
-            shape = [shape]
         n_unconstrained = d * (d - 1) // 2
-        shape = shape + [n_unconstrained]
+        variable_shape = batch_shape + [n_unconstrained]
 
         # Default prior is Normal(0, 1), match shape so prior sampling works
         if prior is None:
-            prior = Normal(O.zeros(shape), O.ones(shape))
+            prior = Normal(
+                O.zeros(variable_shape),
+                O.ones(variable_shape),
+            )
 
         # Initialize the parameter
         super().__init__(
-            shape=shape,
+            shape=variable_shape,
             posterior=posterior,
             prior=prior,
             transform=transform,
