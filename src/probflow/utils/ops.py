@@ -745,7 +745,14 @@ def log_cholesky_transform(
         )
         tril_ix = torch.tril_indices(row=N, col=N, offset=0, device=device)
         E[..., tril_ix[0], tril_ix[1]] = x
-        E[..., range(N), range(N)] = torch.exp(torch.diagonal(E))
+        diagonal_indices = torch.tensor(
+            [i * (i + 3) // 2 for i in range(N)],
+            device=device,
+        )
+        matrix_indices = torch.arange(N, device=device)
+        E[..., matrix_indices, matrix_indices] = torch.exp(
+            x[..., diagonal_indices]
+        )
         if output_tril:
             return E
         return E @ torch.transpose(E, -1, -2)
